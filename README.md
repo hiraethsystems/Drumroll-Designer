@@ -75,7 +75,7 @@ Folk and traditional tunes in ABC notation: [abcnotation.com](https://abcnotatio
 
 ## Releases
 
-Pushing a tag like `v1.1.0` builds the AppImage and `.deb` on GitHub Actions and attaches them to a release.
+Publishing a release on GitHub (or pushing a tag like `v1.1.0`) builds the AppImage and `.deb` on GitHub Actions and attaches them to that release.
 
 ## Licence
 

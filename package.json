@@ -1,0 +1,93 @@
+{
+  "name": "drumroll-designer",
+  "version": "1.0.0",
+  "description": "Compose, play back and import drumrolls for the KiwiCo Eureka Crate Programmable Music Box",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage deb --publish never"
+  },
+  "author": {
+    "name": "Aisling de Grás (Hiraeth Systems)",
+    "email": "249824400+hiraethsystems@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "@fontsource/barlow": "^5.3.0"
+  },
+  "productName": "Drumroll Designer",
+  "build": {
+    "appId": "club.hiraeth.drumroll",
+    "productName": "Drumroll Designer",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "fileAssociations": [
+      {
+        "ext": "drumroll",
+        "name": "Drumroll song",
+        "mimeType": "application/x-drumroll"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Audio",
+      "icon": "build/icon.png",
+      "executableName": "drumroll-designer",
+      "synopsis": "Drumroll composer for the KiwiCo music box",
+      "desktop": {
+        "entry": {
+          "Name": "Drumroll Designer",
+          "Comment": "Compose drumrolls for the KiwiCo music box",
+          "Keywords": "music;box;drumroll;kiwico;"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "appImage": {
+      "artifactName": "Drumroll-Designer-${version}-x86_64.AppImage"
+    },
+    "deb": {
+      "artifactName": "drumroll-designer_${version}_amd64.deb",
+      "depends": [
+        "libgtk-3-0t64 | libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0t64 | libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2t64 | libasound2"
+      ]
+    }
+  },
+  "homepage": "https://github.com/hiraethsystems/Drumroll-Designer",
+  "desktopName": "drumroll-designer.desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hiraethsystems/Drumroll-Designer.git"
+  },
+  "keywords": [
+    "music-box",
+    "kiwico",
+    "eureka-crate",
+    "drumroll",
+    "electron",
+    "midi",
+    "abc-notation"
+  ]
+}

@@ -191,6 +191,7 @@ header .in{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 24px;max-wid
         <label class="f2" id="impTrackRow"><span id="impTrackLbl">Track</span><select id="impTrack"></select></label>
         <label class="f2" id="impSpbRow">One drum step is<select id="impSpb"><option value="1">a crotchet (1 beat)</option><option value="2">a quaver (½ beat)</option><option value="4">a semiquaver (¼ beat)</option></select></label>
         <label class="f2">Key<select id="impKey"></select></label>
+        <label class="f2">Notes out of range<select id="impRange"><option value="fold">Move up or down an octave</option><option value="drop">Leave them out</option></select></label>
         <label class="f2">Sharps and flats<select id="impAcc"><option value="near">Nudge to the bar below</option><option value="drop">Leave them out</option></select></label>
       </div>
       <label class="chk"><input type="checkbox" id="impMono" checked> Melody only (top note of each step)</label>
@@ -546,19 +547,23 @@ function startImport(kind,title,groups,extra){
 function impEvents(){const v=$('impTrack').value;return v==='all'?IMP.groups.filter(g=>!g.drum).flatMap(g=>g.evs):(IMP.groups[+v]||IMP.groups[0]).evs}
 function applyImport(){
   if(!IMP)return;
-  const evs=impEvents(),spb=IMP.kind==='letters'?1:+$('impSpb').value,mono=$('impMono').checked,drop=$('impAcc').value==='drop';
+  const evs=impEvents(),spb=IMP.kind==='letters'?1:+$('impSpb').value,mono=$('impMono').checked,drop=$('impAcc').value==='drop',dropR=$('impRange').value==='drop';
   let sh=0;
-  if($('impKey').value==='auto'){let b=1e9;for(const s of [0,-1,1,-2,2,-3,3,-4,4,-5,5,-6]){const sc=evs.filter(e=>!((((e.p+s)%12)+12)%12 in PCIDX)).length+(s?evs.length*.1:0);if(sc<b){b=sc;sh=s}}}
+  if($('impKey').value==='auto'){let b=1e9;for(const s of [0,-1,1,-2,2,-3,3,-4,4,-5,5,-6]){let inr=0;for(let o=-6;o<=6;o++)inr=Math.max(inr,evs.filter(e=>{const q=e.p+s+12*o;return q>=60&&q<=72}).length);
+      const sc=evs.filter(e=>!((((e.p+s)%12)+12)%12 in PCIDX)).length+(evs.length-inr)+(s?evs.length*.1:0);if(sc<b){b=sc;sh=s}}}
   else sh=+$('impKey').value;
   let bo=0,bc=-1;for(let o=-6;o<=6;o++){const c=evs.filter(e=>{const q=e.p+sh+12*o;return q>=60&&q<=72}).length;if(c>bc||(c===bc&&Math.abs(o)<Math.abs(bo))){bc=c;bo=o}}
-  const t0=Math.min(...evs.map(e=>Math.round(e.t*spb))),steps=new Map();let moved=0,folded=0,dropped=0,merged=0,prev=null;
+  const t0=Math.min(...evs.map(e=>Math.round(e.t*spb))),steps=new Map();let moved=0,folded=0,dropped=0,merged=0,rangeDrop=0,nudged=0,prev=null;
+  const onsets=new Set(evs.map(e=>Math.round(e.t*spb)-t0)),firstT=new Map();
   for(const e of [...evs].sort((a,b)=>a.t-b.t||a.p-b.p)){
     let q=e.p+sh+12*bo;
-    if(q<60||q>72){folded++;while(q<60)q+=12;while(q>72)q-=12}
+    if(q<60||q>72){if(dropR){rangeDrop++;continue}folded++;while(q<60)q+=12;while(q>72)q-=12}
     if(!(((q%12)+12)%12 in PCIDX)){if(drop){dropped++;continue}moved++;q-=1}
     if((q===60||q===72)&&prev!==null)q=Math.abs(72-prev)<=Math.abs(60-prev)?72:60;
     prev=q;
-    const idx=q===72?7:PCIDX[((q%12)+12)%12],st=Math.round(e.t*spb)-t0;
+    const idx=q===72?7:PCIDX[((q%12)+12)%12];let st=Math.round(e.t*spb)-t0;
+    if(mono&&firstT.has(st)&&firstT.get(st)!==e.t&&!onsets.has(st+1)){st++;onsets.add(st);nudged++}
+    if(!firstT.has(st))firstT.set(st,e.t);
     if(!steps.has(st))steps.set(st,new Set());steps.get(st).add(idx);
   }
   if(mono)for(const [k,set] of steps)if(set.size>1){merged+=set.size-1;steps.set(k,new Set([Math.max(...set)]))}
@@ -571,8 +576,10 @@ function applyImport(){
   const bits=[`${evs.length} notes became ${total} steps, which is ${parts} drumroll${parts>1?'s':''}.`];
   bits.push(sh?`Moved ${sh>0?'up':'down'} ${Math.abs(sh)} semitone${Math.abs(sh)>1?'s':''} to fit C major.`:'Already fits C major.');
   if(moved)bits.push(`${moved} sharp or flat note${moved>1?'s':''} nudged down to the nearest bar.`);
+  if(rangeDrop)bits.push(`${rangeDrop} note${rangeDrop>1?'s':''} outside the range left out.`);
+  if(nudged)bits.push(`${nudged} note${nudged>1?'s':''} squeezed onto a shared step (triplets and the like) moved one step later.`);
   if(dropped)bits.push(`${dropped} sharp or flat note${dropped>1?'s':''} left out.`);
-  if(folded)bits.push(`${folded} note${folded>1?'s':''} outside the range folded into it.`);
+  if(folded)bits.push(`${folded} note${folded>1?'s':''} outside the range moved an octave to fit, which can flip the tune's shape. Try another Key, or leave them out.`);
   if(merged)bits.push(`${merged} chord note${merged>1?'s':''} dropped to keep the melody.`);
   if(IMP.extra)bits.push(IMP.extra);
   $('impInfo').textContent=bits.join(' ');
@@ -594,7 +601,7 @@ function importText(t,title){
 }
 $('impFile').onchange=e=>{const f=e.target.files[0];if(f)readImport(f);e.target.value=''};
 $('impRead').onclick=()=>{try{importText($('impTxt').value,$('title').value.trim()||'Imported tune')}catch(e){$('impInfo').textContent="Couldn't import that: "+e.message+'.'}};
-['impSpb','impKey','impAcc','impMono','impOff'].forEach(id=>$(id).addEventListener('input',applyImport));
+['impSpb','impKey','impAcc','impRange','impMono','impOff'].forEach(id=>$(id).addEventListener('input',applyImport));
 $('impTrack').addEventListener('change',()=>{if(IMP&&IMP.kind==='abc'){const g=IMP.groups[+$('impTrack').value];if(g)$('title').value=g.title||g.name}$('impOff').value=0;applyImport()});
 $('impKey').innerHTML='<option value="auto">Best fit (automatic)</option>'+[-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6].map(s=>`<option value="${s}">${s===0?'As written':(s>0?'Up ':'Down ')+Math.abs(s)+' semitone'+(Math.abs(s)>1?'s':'')}</option>`).join('');
 $('impPrev').onclick=()=>{const o=$('impOff');o.value=Math.max(0,+o.value-STEPS);applyImport()};

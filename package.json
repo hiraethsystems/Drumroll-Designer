@@ -1,6 +1,6 @@
 {
   "name": "drumroll-designer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Compose, play back and import drumrolls for the KiwiCo Eureka Crate Programmable Music Box",
   "main": "main.js",
   "scripts": {
